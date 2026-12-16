@@ -3,6 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from app.db import get_db
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 def _row_to_dict(row) -> dict[str, Any] | None:
@@ -76,6 +77,97 @@ class EmployeeModel:
         """
         rows = db.execute(query, params).fetchall()
         return [dict(r) for r in rows]
+
+     @staticmethod
+         def list_all_for_export() -> list[dict[str, Any]]:
+             """Retourne tous les employés (actifs et archivés) pour l'export Excel admin."""
+             db = get_db()
+             rows = db.execute(
+                 """
+                 SELECT email, first_name, last_name, job_title, department,
+                        agency, phone, extension, personnal_phone,
+                        whatsapp_number, is_active
+                 FROM employees
+                 ORDER BY last_name ASC, first_name ASC
+                 """
+             ).fetchall()
+             return [dict(r) for r in rows]
+
+         @classmethod
+         def bulk_upsert_from_excel(cls, rows: list[dict[str, Any]]) -> dict[str, int]:
+             """
+             Met à jour les employés existants (correspondance par email)
+             et insère les nouveaux en une seule transaction SQLite.
+             """
+             db = get_db()
+             created_count = 0
+             updated_count = 0
+
+             for row in rows:
+                 email = row["email"].strip()
+                 existing = db.execute(
+                     "SELECT id FROM employees WHERE email = ?",
+                     (email,),
+                 ).fetchone()
+
+                 if existing is not None:
+                     db.execute(
+                         """
+                         UPDATE employees
+                         SET first_name = ?,
+                             last_name = ?,
+                             job_title = ?,
+                             department = ?,
+                             agency = ?,
+                             phone = ?,
+                             extension = ?,
+                             personnal_phone = ?,
+                             whatsapp_number = ?,
+                             is_active = ?
+                         WHERE id = ?
+                         """,
+                         (
+                             row["first_name"].strip(),
+                             row["last_name"].strip(),
+                             row["job_title"].strip(),
+                             row["department"].strip(),
+                             _clean_optional(row.get("agency")),
+                             _clean_optional(row.get("phone")),
+                             _clean_optional(row.get("extension")),
+                             _clean_optional(row.get("personnal_phone")),
+                             _clean_optional(row.get("whatsapp_number")),
+                             int(row.get("is_active", 1)),
+                             existing["id"],
+                         ),
+                     )
+                     updated_count += 1
+                 else:
+                     db.execute(
+                         """
+                         INSERT INTO employees (
+                             first_name, last_name, email, extension, phone,
+                             personnal_phone, agency, whatsapp_number,
+                             job_title, department, is_active
+                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         """,
+                         (
+                             row["first_name"].strip(),
+                             row["last_name"].strip(),
+                             email,
+                             _clean_optional(row.get("extension")),
+                             _clean_optional(row.get("phone")),
+                             _clean_optional(row.get("personnal_phone")),
+                             _clean_optional(row.get("agency")),
+                             _clean_optional(row.get("whatsapp_number")),
+                             row["job_title"].strip(),
+                             row["department"].strip(),
+                             int(row.get("is_active", 1)),
+                         ),
+                     )
+                     created_count += 1
+
+             db.commit()
+             return {"created": created_count, "updated": updated_count}
 
     @staticmethod
     def get_by_id(employee_id: int) -> dict[str, Any] | None:
@@ -268,3 +360,44 @@ class OTPModel:
         db.execute("UPDATE otp_tokens SET used = 1 WHERE id = ?", (row["id"],))
         db.commit()
         return True, "Code vérifié."
+
+class AdminModel:
+    @staticmethod
+    def verify_password(submitted_password: str) -> bool:
+        """
+        Vérifie le mot de passe admin stocké dans app_settings.
+        Accepte un mot de passe saisi en clair directement en DB
+        ainsi qu'un hash Werkzeug (pbkdf2/scrypt).
+        """
+        if not submitted_password:
+            return False
+
+        db = get_db()
+        row = db.execute(
+            "SELECT value FROM app_settings WHERE key = 'admin_password'"
+        ).fetchone()
+
+        if row is None or not row["value"]:
+            return False
+
+        stored = row["value"]
+        if stored.startswith(("pbkdf2:", "scrypt:")):
+            return check_password_hash(stored, submitted_password)
+
+        return secrets.compare_digest(stored, submitted_password)
+
+    @staticmethod
+    def set_password(new_password: str, hashed: bool = True) -> None:
+        db = get_db()
+        value = generate_password_hash(new_password) if hashed else new_password
+        db.execute(
+            """
+            INSERT INTO app_settings (key, value, updated_at)
+            VALUES ('admin_password', ?, datetime('now'))
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = datetime('now')
+            """,
+            (value,),
+        )
+        db.commit()
