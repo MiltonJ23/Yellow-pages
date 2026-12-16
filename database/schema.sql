@@ -1,0 +1,33 @@
+CREATE TABLE IF NOT EXISTS employees (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    first_name TEXT NOT NULL COLLATE NOCASE,
+    last_name TEXT NOT NULL COLLATE NOCASE,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    extension TEXT, -- this one to keep the fixed phone number
+    phone TEXT, -- this one to keep the professional phone number
+    personnal_phone TEXT, -- this one to keep the personnal phone number
+    agency TEXT,
+    whatsapp_number TEXT,
+    job_title TEXT NOT NULL COLLATE NOCASE,
+    department TEXT NOT NULL COLLATE NOCASE,
+    photo_filename TEXT NOT NULL DEFAULT 'default-avatar.png',
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Indexes for fast alphabetical sorting, department filters, and active lookups
+CREATE INDEX IF NOT EXISTS idx_employees_name ON employees (last_name, first_name);
+CREATE INDEX IF NOT EXISTS idx_employees_department ON employees (department);
+CREATE INDEX IF NOT EXISTS idx_employees_agency ON employees (agency);
+
+-- Keep updated_at current automatically on edits
+CREATE TRIGGER IF NOT EXISTS trg_employees_updated_at
+AFTER UPDATE ON employees
+                            FOR EACH ROW
+                            WHEN OLD.updated_at = NEW.updated_at
+BEGIN
+UPDATE employees
+SET updated_at = datetime('now')
+WHERE id = OLD.id;
+END;
