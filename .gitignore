@@ -4,3 +4,6 @@ data
 *.xml
 *.iml
 
+
+__pycache__/
+*.db
