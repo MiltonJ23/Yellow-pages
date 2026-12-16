@@ -16,6 +16,19 @@ CREATE TABLE IF NOT EXISTS employees (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS otp_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    otp_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+     used INTEGER NOT NULL DEFAULT 0 CHECK (used IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    );
+
+CREATE INDEX IF NOT EXISTS idx_otp_employee ON otp_tokens (employee_id, used);
+
 -- Indexes for fast alphabetical sorting, department filters, and active lookups
 CREATE INDEX IF NOT EXISTS idx_employees_name ON employees (last_name, first_name);
 CREATE INDEX IF NOT EXISTS idx_employees_department ON employees (department);
