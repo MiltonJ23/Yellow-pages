@@ -27,6 +27,17 @@ CREATE TABLE IF NOT EXISTS otp_tokens (
     FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
     );
 
+
+CREATE TABLE IF NOT EXISTS app_settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL,
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+-- Mot de passe admin par défaut (à modifier directement dans la base SQLite)
+INSERT OR IGNORE INTO app_settings (key, value)
+VALUES ('admin_password', 'admin1234');
+
 CREATE INDEX IF NOT EXISTS idx_otp_employee ON otp_tokens (employee_id, used);
 
 -- Indexes for fast alphabetical sorting, department filters, and active lookups
