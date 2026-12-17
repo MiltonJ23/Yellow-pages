@@ -31,151 +31,171 @@ class EmployeeModel:
         "job_title",
         "department",
         "photo_filename",
+        "is_active",
     }
 
     REQUIRED_FIELDS = {"first_name", "last_name", "email", "job_title", "department"}
 
     @staticmethod
     def list_employees(
-        search: str | None = None,
-        department: str | None = None,
-        agency: str | None = None,
-        active_only: bool = True,
-    ) -> list[dict[str, Any]]:
-        db = get_db()
-        conditions: list[str] = []
-        params: list[Any] = []
+            search: str | None = None,
+            department: str | None = None,
+            agency: str | None = None,
+            active_only: bool = True,
+            page: int | None = None,
+            per_page: int = 12,
+        ) -> tuple[list[dict[str, Any]], int]:
+            """Retourne (liste_employes, nombre_total_correspondant)."""
+            db = get_db()
+            conditions: list[str] = []
+            params: list[Any] = []
 
-        if active_only:
-            conditions.append("is_active = 1")
+            if active_only:
+                conditions.append("is_active = 1")
 
-        if department:
-            conditions.append("department = ?")
-            params.append(department.strip())
+            if department:
+                conditions.append("department = ?")
+                params.append(department.strip())
 
-        if agency:
-            conditions.append("agency = ?")
-            params.append(agency.strip())
+            if agency:
+                conditions.append("agency = ?")
+                params.append(agency.strip())
 
-        if search:
-            term = f"%{search.strip()}%"
-            conditions.append(
-                "(first_name LIKE ? OR last_name LIKE ? OR email LIKE ? "
-                "OR job_title LIKE ? OR department LIKE ? OR agency LIKE ? "
-                "OR phone LIKE ? OR extension LIKE ? OR whatsapp_number LIKE ?)"
-            )
-            params.extend([term] * 9)
+            if search:
+                term = f"%{search.strip()}%"
+                conditions.append(
+                    "("
+                    "first_name LIKE ? OR "
+                    "last_name LIKE ? OR "
+                    "(first_name || ' ' || last_name) LIKE ? OR "
+                    "(last_name || ' ' || first_name) LIKE ?"
+                    ")"
+                )
+                params.extend([term, term, term, term])
 
-        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-        query = f"""
-            SELECT id, first_name, last_name, email, extension, phone,
-                   personnal_phone, agency, whatsapp_number, job_title,
-                   department, photo_filename
-            FROM employees
-            {where_clause}
-            ORDER BY last_name ASC, first_name ASC
-        """
-        rows = db.execute(query, params).fetchall()
-        return [dict(r) for r in rows]
+            where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
-     @staticmethod
-         def list_all_for_export() -> list[dict[str, Any]]:
-             """Retourne tous les employés (actifs et archivés) pour l'export Excel admin."""
-             db = get_db()
-             rows = db.execute(
-                 """
-                 SELECT email, first_name, last_name, job_title, department,
-                        agency, phone, extension, personnal_phone,
-                        whatsapp_number, is_active
-                 FROM employees
-                 ORDER BY last_name ASC, first_name ASC
-                 """
-             ).fetchall()
-             return [dict(r) for r in rows]
+            total_row = db.execute(
+                f"SELECT COUNT(*) AS total FROM employees {where_clause}",
+                params,
+            ).fetchone()
+            total = total_row["total"] if total_row else 0
 
-         @classmethod
-         def bulk_upsert_from_excel(cls, rows: list[dict[str, Any]]) -> dict[str, int]:
-             """
-             Met à jour les employés existants (correspondance par email)
-             et insère les nouveaux en une seule transaction SQLite.
-             """
-             db = get_db()
-             created_count = 0
-             updated_count = 0
+            limit_clause = ""
+            query_params = list(params)
+            if page is not None and page >= 1:
+                offset = (page - 1) * per_page
+                limit_clause = "LIMIT ? OFFSET ?"
+                query_params.extend([per_page, offset])
 
-             for row in rows:
-                 email = row["email"].strip()
-                 existing = db.execute(
-                     "SELECT id FROM employees WHERE email = ?",
-                     (email,),
-                 ).fetchone()
-
-                 if existing is not None:
-                     db.execute(
-                         """
-                         UPDATE employees
-                         SET first_name = ?,
-                             last_name = ?,
-                             job_title = ?,
-                             department = ?,
-                             agency = ?,
-                             phone = ?,
-                             extension = ?,
-                             personnal_phone = ?,
-                             whatsapp_number = ?,
-                             is_active = ?
-                         WHERE id = ?
-                         """,
-                         (
-                             row["first_name"].strip(),
-                             row["last_name"].strip(),
-                             row["job_title"].strip(),
-                             row["department"].strip(),
-                             _clean_optional(row.get("agency")),
-                             _clean_optional(row.get("phone")),
-                             _clean_optional(row.get("extension")),
-                             _clean_optional(row.get("personnal_phone")),
-                             _clean_optional(row.get("whatsapp_number")),
-                             int(row.get("is_active", 1)),
-                             existing["id"],
-                         ),
-                     )
-                     updated_count += 1
-                 else:
-                     db.execute(
-                         """
-                         INSERT INTO employees (
-                             first_name, last_name, email, extension, phone,
-                             personnal_phone, agency, whatsapp_number,
-                             job_title, department, is_active
-                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                         """,
-                         (
-                             row["first_name"].strip(),
-                             row["last_name"].strip(),
-                             email,
-                             _clean_optional(row.get("extension")),
-                             _clean_optional(row.get("phone")),
-                             _clean_optional(row.get("personnal_phone")),
-                             _clean_optional(row.get("agency")),
-                             _clean_optional(row.get("whatsapp_number")),
-                             row["job_title"].strip(),
-                             row["department"].strip(),
-                             int(row.get("is_active", 1)),
-                         ),
-                     )
-                     created_count += 1
-
-             db.commit()
-             return {"created": created_count, "updated": updated_count}
+            query = f"""
+                SELECT id, first_name, last_name, email, extension, phone,
+                       personnal_phone, agency, whatsapp_number, job_title,
+                       department, photo_filename, is_active
+                FROM employees
+                {where_clause}
+                ORDER BY last_name ASC, first_name ASC
+                {limit_clause}
+            """
+            rows = db.execute(query, query_params).fetchall()
+            return [dict(r) for r in rows], total
 
     @staticmethod
-    def get_by_id(employee_id: int) -> dict[str, Any] | None:
+    def list_all_for_export() -> list[dict[str, Any]]:
+        """Retourne tous les employés (actifs et archivés) pour l'export Excel admin."""
         db = get_db()
-        row = db.execute(
-            "SELECT * FROM employees WHERE id = ? AND is_active = 1",
-            (employee_id,),
-        ).fetchone()
+        rows = db.execute(
+            """
+            SELECT email, first_name, last_name, job_title, department,
+                   agency, phone, extension, personnal_phone,
+                   whatsapp_number, is_active
+            FROM employees
+            ORDER BY last_name ASC, first_name ASC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    @classmethod
+    def bulk_upsert_from_excel(cls, rows: list[dict[str, Any]]) -> dict[str, int]:
+        """
+        Met à jour les employés existants (correspondance par email)
+        et insère les nouveaux en une seule transaction SQLite.
+        """
+        db = get_db()
+        created_count = 0
+        updated_count = 0
+
+        for row in rows:
+            email = row["email"].strip()
+            existing = db.execute(
+                "SELECT id FROM employees WHERE email = ?",
+                (email,),
+            ).fetchone()
+
+            if existing is not None:
+                db.execute(
+                    """
+                    UPDATE employees
+                    SET first_name = ?,
+                        last_name = ?,
+                        job_title = ?,
+                        department = ?,
+                        agency = ?,
+                        phone = ?,
+                        extension = ?,
+                        personnal_phone = ?,
+                        whatsapp_number = ?,
+                        is_active = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        row["first_name"].strip(),
+                        row["last_name"].strip(),
+                        row["job_title"].strip(),
+                        row["department"].strip(),
+                        _clean_optional(row.get("agency")),
+                        _clean_optional(row.get("phone")),
+                        _clean_optional(row.get("extension")),
+                        _clean_optional(row.get("personnal_phone")),
+                        _clean_optional(row.get("whatsapp_number")),
+                        int(row.get("is_active", 1)),
+                        existing["id"],
+                    ),
+                )
+                updated_count += 1
+            else:
+                db.execute(
+                    """
+                    INSERT INTO employees (
+                        first_name, last_name, email, extension, phone,
+                        personnal_phone, agency, whatsapp_number,
+                        job_title, department, is_active
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        row["first_name"].strip(),
+                        row["last_name"].strip(),
+                        email,
+                        _clean_optional(row.get("extension")),
+                        _clean_optional(row.get("phone")),
+                        _clean_optional(row.get("personnal_phone")),
+                        _clean_optional(row.get("agency")),
+                        _clean_optional(row.get("whatsapp_number")),
+                        row["job_title"].strip(),
+                        row["department"].strip(),
+                        int(row.get("is_active", 1)),
+                    ),
+                )
+                created_count += 1
+
+        db.commit()
+        return {"created": created_count, "updated": updated_count}
+
+    @staticmethod
+    def get_by_id(employee_id: int, include_inactive: bool = False) -> dict[str, Any] | None:
+        db = get_db()
+        where = "id = ?" if include_inactive else "id = ? AND is_active = 1"
+        row = db.execute(f"SELECT * FROM employees WHERE {where}", (employee_id,)).fetchone()
         return _row_to_dict(row)
 
     @staticmethod
@@ -255,8 +275,11 @@ class EmployeeModel:
                 updates[key] = cleaned
             elif key == "photo_filename":
                 updates[key] = _clean_optional(value) or "default-avatar.png"
+            elif key == "is_active":
+                          updates[key] = 1 if str(value).lower() in ("1", "true", "yes", "on") else 0
             else:
                 updates[key] = _clean_optional(value)
+
 
         if not updates:
             return False
@@ -360,6 +383,7 @@ class OTPModel:
         db.execute("UPDATE otp_tokens SET used = 1 WHERE id = ?", (row["id"],))
         db.commit()
         return True, "Code vérifié."
+
 
 class AdminModel:
     @staticmethod
