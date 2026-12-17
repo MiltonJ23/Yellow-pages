@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MUPECI — Fiche collaborateur</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+            rel="stylesheet"
+    />
+
+    <link
+            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+            rel="stylesheet"
+            integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+            crossorigin="anonymous"
+    />
+    <link
+            href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+            rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+<!-- Arrière-plan : 3 cercles MUPECI rebondissants derrière un verre translucide -->
+<div id="frosted-stage" class="frosted-stage" aria-hidden="true">
+    <div class="mupeci-orb mupeci-orb--1"></div>
+    <div class="mupeci-orb mupeci-orb--2"></div>
+    <div class="mupeci-orb mupeci-orb--3"></div>
+    <div class="frosted-glass-pane"></div>
+</div>
+
+<!-- Barre de navigation supérieure -->
+<nav class="navbar navbar-expand border-bottom sticky-top mupeci-navbar">
+    <div class="container py-1">
+        <a class="navbar-brand d-flex align-items-center gap-3 m-0" href="/">
+            <img
+                    src="/assets/logo-mupeci.png"
+                    alt="Logo MUPECI"
+                    class="brand-logo"
+                    onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');"
+            />
+            <span class="brand-fallback d-none">M</span>
+            <span class="d-flex align-items-center gap-2">
+                <span class="fw-semibold text-dark tracking-tight">MUPECI</span>
+                <span class="vr text-secondary opacity-25"></span>
+                <span class="text-secondary fw-normal fs-6">Annuaire</span>
+            </span>
+        </a>
+
+        <div class="ms-auto">
+            <a href="/" class="btn btn-sm btn-link text-secondary text-decoration-none px-3 py-2 rounded-3 nav-admin-link">
+                <i class="bi bi-arrow-left me-1"></i>Retour à l'annuaire
+            </a>
+        </div>
+    </div>
+</nav>
+
+<!-- Contenu principal -->
+<main class="container flex-grow-1 py-5 position-relative app-layer">
+    <div class="mx-auto profile-shell">
+
+        <!-- État de chargement -->
+        <div id="profile-loading" class="card border rounded-4 glass-surface p-4 p-sm-5">
+            <div class="d-flex align-items-center gap-4 mb-4">
+                <div class="rounded-circle bg-secondary-subtle flex-shrink-0" style="width: 112px; height: 112px;"></div>
+                <div class="flex-grow-1">
+                    <div class="bg-secondary-subtle rounded mb-2" style="height: 24px; width: 55%;"></div>
+                    <div class="bg-secondary-subtle rounded" style="height: 16px; width: 38%;"></div>
+                </div>
+            </div>
+            <div class="border-top pt-4">
+                <div class="bg-secondary-subtle rounded mb-3" style="height: 18px; width: 70%;"></div>
+                <div class="bg-secondary-subtle rounded" style="height: 18px; width: 50%;"></div>
+            </div>
+        </div>
+
+        <!-- État d'erreur / introuvable -->
+        <div id="profile-not-found" class="card border rounded-4 glass-surface text-center py-5 px-4 d-none">
+            <div class="card-body">
+                <h1 class="h5 fw-semibold text-dark mb-2">Fiche collaborateur introuvable</h1>
+                <p id="profile-error-text" class="text-secondary small mb-4">
+                    Ce profil n'existe pas ou n'est plus actif dans l'annuaire.
+                </p>
+                <a href="/" class="btn btn-dark btn-sm px-4 py-2 rounded-3">
+                    Revenir à l'annuaire
+                </a>
+            </div>
+        </div>
+
+        <!-- Notification globale de succès -->
+        <div id="profile-alert-success" class="alert alert-success rounded-4 py-3 px-4 mb-4 d-none" role="status"></div>
+
+        <!-- =================================================================
+             CARTE PRINCIPALE DU PROFIL
+             ================================================================= -->
+        <article id="profile-card" class="card border rounded-4 glass-surface d-none">
+            <div class="card-body p-4 p-sm-5">
+
+                <!-- En-tête : Portrait généreux + Identité + Bouton d'édition -->
+                <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-4 pb-4 border-bottom">
+                    <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-4 min-w-0">
+                        <img
+                                id="view-photo"
+                                src=""
+                                alt="Portrait collaborateur"
+                                class="profile-avatar flex-shrink-0"
+                        />
+                        <div class="min-w-0">
+                            <h1 id="view-full-name" class="h3 fw-semibold text-dark mb-1 tracking-tight"></h1>
+                            <p id="view-job-title" class="fs-6 text-secondary mb-2"></p>
+                            <p id="view-org-line" class="small text-muted mb-0"></p>
+                        </div>
+                    </div>
+
+                    <div class="flex-shrink-0" id="edit-trigger-wrap">
+                        <button
+                                type="button"
+                                id="start-edit-btn"
+                                class="btn btn-outline-dark btn-sm px-3 py-2 rounded-3"
+                        >
+                            Modifier ma fiche
+                        </button>
+                    </div>
+                </div>
+
+                <!-- =============================================================
+                     MODE 1 : CONSULTATION DES COORDONNÉES
+                     ============================================================= -->
+                <div id="profile-view-section" class="pt-4 mt-1">
+                    <div class="row g-4">
+                        <div class="col-12 col-sm-6">
+                            <span class="emp-field-label">Département</span>
+                            <div id="view-department" class="profile-field-value"></div>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <span class="emp-field-label">Agence</span>
+                            <div id="view-agency" class="profile-field-value"></div>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <span class="emp-field-label">Poste fixe interne</span>
+                            <div id="view-extension" class="profile-field-value"></div>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <span class="emp-field-label">Téléphone professionnel</span>
+                            <div id="view-phone" class="profile-field-value"></div>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <span class="emp-field-label">WhatsApp</span>
+                            <div id="view-whatsapp" class="profile-field-value"></div>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <span class="emp-field-label">Téléphone personnel</span>
+                            <div id="view-personnal-phone" class="profile-field-value"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <span class="emp-field-label">Adresse e-mail professionnelle</span>
+                            <div id="view-email" class="profile-field-value"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- =============================================================
+                     MODE 2 : VÉRIFICATION OTP PAR E-MAIL PRO (ENVOI IMMÉDIAT)
+                     ============================================================= -->
+                <div id="profile-otp-section" class="pt-4 mt-1 d-none">
+                    <div class="otp-panel rounded-4 p-4">
+                        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                            <div>
+                                <span class="emp-field-label mb-1">Vérification d'identité requise</span>
+                                <h2 class="h5 fw-semibold text-dark mb-1">Saisissez votre code de sécurité</h2>
+                                <p class="small text-secondary mb-0">
+                                    Un code à 6 chiffres est envoyé à votre adresse professionnelle
+                                    <strong id="otp-target-email" class="text-dark"></strong>.
+                                </p>
+                            </div>
+                            <button
+                                    type="button"
+                                    id="cancel-otp-btn"
+                                    class="btn btn-sm btn-link text-secondary text-decoration-none px-2"
+                            >
+                                Annuler
+                            </button>
+                        </div>
+
+                        <!-- Indicateur pendant l'envoi initial -->
+                        <div id="otp-sending-indicator" class="d-flex align-items-center gap-2 small text-secondary py-2 d-none">
+                            <span class="spinner-border spinner-border-sm text-dark" role="status" aria-hidden="true"></span>
+                            <span>Envoi du code de vérification en cours…</span>
+                        </div>
+
+                        <!-- Message de statut ou d'erreur -->
+                        <div id="otp-feedback" class="alert py-2 px-3 small rounded-3 d-none" role="alert"></div>
+
+                        <!-- Formulaire de saisie du code à 6 chiffres -->
+                        <form id="otp-verify-form" class="pt-2" novalidate>
+                            <div class="row g-3 align-items-end">
+                                <div class="col-12 col-sm-6 col-md-5">
+                                    <label for="otp-code-input" class="form-label small fw-medium text-secondary">
+                                        Code reçu par e-mail (6 chiffres)
+                                    </label>
+                                    <input
+                                            type="text"
+                                            id="otp-code-input"
+                                            class="form-control form-control-lg mupeci-input otp-code-field text-center"
+                                            inputmode="numeric"
+                                            pattern="[0-9]*"
+                                            maxlength="6"
+                                            placeholder="000000"
+                                            autocomplete="one-time-code"
+                                            required
+                                    />
+                                </div>
+                                <div class="col-12 col-sm-6 col-md-7 d-flex flex-wrap align-items-center gap-2">
+                                    <button
+                                            type="submit"
+                                            id="verify-otp-btn"
+                                            class="btn btn-dark px-4 py-2 rounded-3"
+                                    >
+                                        Valider et modifier ma fiche
+                                    </button>
+                                    <button
+                                            type="button"
+                                            id="resend-otp-btn"
+                                            class="btn btn-link btn-sm text-secondary text-decoration-none px-2"
+                                    >
+                                        Renvoyer le code
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- =============================================================
+                     MODE 3 : FORMULAIRE DE MISE À JOUR DU PROFIL
+                     ============================================================= -->
+                <form id="profile-edit-form" class="pt-4 mt-1 d-none" novalidate>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                        <div>
+                            <span class="emp-field-label mb-1">Identité vérifiée</span>
+                            <h2 class="h5 fw-semibold text-dark mb-0">Mettre à jour mes informations</h2>
+                        </div>
+                        <span id="edit-session-badge" class="badge rounded-pill counter-pill px-3 py-2">
+                            Session autorisée (15 min)
+                        </span>
+                    </div>
+
+                    <div id="edit-error" class="alert alert-danger py-2 px-3 small rounded-3 mb-4 d-none" role="alert"></div>
+
+                    <!-- Changement de portrait -->
+                    <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-4 p-3 rounded-4 bg-white border mb-4">
+                        <img
+                                id="edit-photo-preview"
+                                src=""
+                                alt="Aperçu du nouveau portrait"
+                                class="emp-avatar flex-shrink-0"
+                        />
+                        <div class="flex-grow-1">
+                            <label for="edit-photo-input" class="form-label small fw-medium text-dark mb-1">
+                                Photo de profil
+                            </label>
+                            <input
+                                    type="file"
+                                    id="edit-photo-input"
+                                    class="form-control form-control-sm"
+                                    accept="image/png,image/jpeg,image/webp"
+                            />
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                                <span class="small text-muted">PNG, JPG ou WEBP (5 Mo maximum).</span>
+                                <div class="form-check m-0">
+                                    <input class="form-check-input" type="checkbox" id="edit-remove-photo" />
+                                    <label class="form-check-label small text-secondary" for="edit-remove-photo">
+                                        Supprimer la photo actuelle
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Champs du profil -->
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-first-name" class="form-label small fw-medium text-secondary">
+                                Prénom *
+                            </label>
+                            <input type="text" id="edit-first-name" class="form-control mupeci-input" required />
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-last-name" class="form-label small fw-medium text-secondary">
+                                Nom *
+                            </label>
+                            <input type="text" id="edit-last-name" class="form-control mupeci-input" required />
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-job-title" class="form-label small fw-medium text-secondary">
+                                Fonction / Poste *
+                            </label>
+                            <input type="text" id="edit-job-title" class="form-control mupeci-input" required />
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-email-readonly" class="form-label small fw-medium text-secondary">
+                                Adresse e-mail professionnelle (non modifiable)
+                            </label>
+                            <input type="email" id="edit-email-readonly" class="form-control mupeci-input bg-light text-muted" readonly />
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-department" class="form-label small fw-medium text-secondary">
+                                Département *
+                            </label>
+                            <input
+                                    type="text"
+                                    id="edit-department"
+                                    list="profile-departments-list"
+                                    class="form-control mupeci-input"
+                                    required
+                            />
+                            <datalist id="profile-departments-list"></datalist>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-agency" class="form-label small fw-medium text-secondary">
+                                Agence
+                            </label>
+                            <input
+                                    type="text"
+                                    id="edit-agency"
+                                    list="profile-agencies-list"
+                                    class="form-control mupeci-input"
+                            />
+                            <datalist id="profile-agencies-list"></datalist>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-extension" class="form-label small fw-medium text-secondary">
+                                Poste fixe interne (Extension)
+                            </label>
+                            <input type="text" id="edit-extension" class="form-control mupeci-input" placeholder="Ex : 204" />
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-phone" class="form-label small fw-medium text-secondary">
+                                Téléphone professionnel
+                            </label>
+                            <input type="tel" id="edit-phone" class="form-control mupeci-input" placeholder="+237 6 ..." />
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-whatsapp" class="form-label small fw-medium text-secondary">
+                                Numéro WhatsApp
+                            </label>
+                            <input type="tel" id="edit-whatsapp" class="form-control mupeci-input" placeholder="+237 6 ..." />
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="edit-personnal-phone" class="form-label small fw-medium text-secondary">
+                                Téléphone personnel
+                            </label>
+                            <input type="tel" id="edit-personnal-phone" class="form-control mupeci-input" placeholder="+237 6 ..." />
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-column flex-sm-row justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <button
+                                type="button"
+                                id="cancel-edit-btn"
+                                class="btn btn-outline-secondary rounded-3 px-4"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                                type="submit"
+                                id="save-profile-btn"
+                                class="btn btn-dark rounded-3 px-4"
+                        >
+                            Enregistrer les modifications
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </article>
+
+    </div>
+</main>
+
+<!-- Pied de page minimal -->
+<footer class="border-top py-3 mt-auto mupeci-footer app-layer">
+    <div class="container d-flex justify-content-between align-items-center small text-muted">
+        <span>MUPECI — Répertoire interne</span>
+    </div>
+</footer>
+
+<script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+        crossorigin="anonymous"
+></script>
+<script src="/js/bg-orbs.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/profile.js"></script>
+</body>
+</html>
