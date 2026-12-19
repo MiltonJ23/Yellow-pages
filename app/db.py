@@ -1,6 +1,9 @@
+import os
 import sqlite3
 import click
 from flask import current_app, g
+from flask.cli import with_appcontext
+from werkzeug.security import generate_password_hash
 
 
 def get_db() -> sqlite3.Connection:
@@ -27,10 +30,26 @@ def init_db() -> None:
     schema_path = current_app.config["SCHEMA_PATH"]
     with open(schema_path, "r", encoding="utf-8") as f:
         db.executescript(f.read())
+
+    bootstrap_password = os.getenv("ADMIN_BOOTSTRAP_PASSWORD")
+    if bootstrap_password and bootstrap_password.strip():
+        db.execute(
+            """
+            INSERT INTO app_settings (key, value)
+            VALUES ('admin_password', ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = datetime('now')
+            WHERE app_settings.value NOT LIKE 'scrypt:%'
+              AND app_settings.value NOT LIKE 'pbkdf2:%'
+            """,
+            (generate_password_hash(bootstrap_password),),
+        )
     db.commit()
 
 
 @click.command("init-db")
+@with_appcontext
 def init_db_command() -> None:
     """Commande CLI : flask init-db"""
     init_db()

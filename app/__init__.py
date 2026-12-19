@@ -4,17 +4,18 @@ import click
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from app import db
-from app.config import BASE_DIR, config_by_name
+from app.config import BASE_DIR, config_by_name, require_secret_key
 from app.routes.api import api_bp
 from app.routes.views import views_bp
 
 
-def create_app(config_name: satr | None = None) -> Flask:
+def create_app(config_name: str | None = None) -> Flask:
     env = config_name or os.getenv("FLASK_ENV", "development")
     cfg_class = config_by_name.get(env, config_by_name["development"])
 
     app = Flask(__name__, static_folder=None)
     app.config.from_object(cfg_class)
+    app.config["SECRET_KEY"] = require_secret_key()
 
     # S'assure que les dossiers de stockage existent
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)

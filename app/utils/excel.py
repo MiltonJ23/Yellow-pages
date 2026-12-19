@@ -22,6 +22,7 @@ EXCEL_COLUMNS = [
     ("phone", "phone", 20),
     ("whatsapp_number", "whatsapp_number", 20),
     ("personnal_phone", "personnal_phone", 20),
+    ("is_active", "is_active", 12),
 ]
 
 HEADER_ALIASES = {
@@ -84,7 +85,7 @@ def generate_employees_template(employees: list[dict[str, Any]]) -> BytesIO:
     header_font = Font(color="FFFFFF", bold=True, size=11)
 
     # Ligne 1 : en-têtes
-    for col_idx, (_, label) in enumerate(EXCEL_COLUMNS, start=1):
+    for col_idx, (_, label, _width) in enumerate(EXCEL_COLUMNS, start=1):
         cell = ws.cell(row=1, column=col_idx, value=label)
         cell.fill = header_fill
         cell.font = header_font
@@ -95,12 +96,14 @@ def generate_employees_template(employees: list[dict[str, Any]]) -> BytesIO:
 
     # Lignes suivantes : données actuelles de la base
     for row_idx, emp in enumerate(employees, start=2):
-        for col_idx, (field_key, _) in enumerate(EXCEL_COLUMNS, start=1):
+        for col_idx, (field_key, _, _) in enumerate(EXCEL_COLUMNS, start=1):
             val = emp.get(field_key, "")
-            ws.cell(row=row_idx, column=col_idx, value="" if val is None else val)
+            cell = ws.cell(row=row_idx, column=col_idx, value="" if val is None else val)
+            if isinstance(val, str):
+                cell.data_type = "s"
 
     # Ajustement automatique de la largeur des colonnes
-    for col_idx, (_, label) in enumerate(EXCEL_COLUMNS, start=1):
+    for col_idx, (_, label, _width) in enumerate(EXCEL_COLUMNS, start=1):
         col_letter = get_column_letter(col_idx)
         max_len = len(label)
         for row in ws.iter_rows(min_row=2, min_col=col_idx, max_col=col_idx, values_only=True):
@@ -138,8 +141,8 @@ def parse_employees_excel(file_storage: FileStorage | None) -> tuple[list[dict[s
         raise ExcelImportError("Le fichier Excel est vide.")
 
     # Mappe chaque colonne trouvée vers son nom technique (accepte le libellé ou la clé brute)
-    label_to_key = {label.lower(): key for key, label in EXCEL_COLUMNS}
-    key_to_key = {key.lower(): key for key, _ in EXCEL_COLUMNS}
+    label_to_key = {label.lower(): key for key, label, _ in EXCEL_COLUMNS}
+    key_to_key = {key.lower(): key for key, _, _width in EXCEL_COLUMNS}
 
     col_mapping: dict[int, str] = {}
     for idx, raw_header in enumerate(header_row):

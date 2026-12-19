@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const PER_PAGE = 12;
     let currentPage = 1;
+    let requestGeneration = 0;
     let totalPages = 1;
     let debounceTimer = null;
 
@@ -214,16 +215,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function refreshEmployees(targetPage = 1, scrollTop = false) {
-        currentPage = targetPage;
+        const generation = ++requestGeneration;
         try {
             const data = await DirectoryAPI.listEmployees({
                 q: searchInput.value,
                 department: departmentSelect.value,
                 agency: agencySelect.value,
-                page: currentPage,
+                page: targetPage,
                 perPage: PER_PAGE,
             });
 
+            if (generation !== requestGeneration) return;
+
+            currentPage = targetPage;
             const list = data.employees || [];
             const total = data.total ?? list.length;
             totalPages = data.total_pages || 1;
@@ -242,12 +246,14 @@ document.addEventListener("DOMContentLoaded", () => {
             emptyState.classList.add("d-none");
             grid.classList.remove("d-none");
             grid.innerHTML = list.map(renderCard).join("");
-            renderPagination(total, currentPage, totalPages);
+            renderPagination(total, targetPage, totalPages);
 
             if (scrollTop) {
                 window.scrollTo({ top: 0, behavior: "smooth" });
             }
         } catch (err) {
+            if (generation !== requestGeneration) return;
+
             resultsCounter.textContent = "Erreur de chargement";
             paginationBar.classList.add("d-none");
             grid.innerHTML = `

@@ -4,10 +4,17 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def require_secret_key() -> str:
+    value = os.getenv("SECRET_KEY")
+    if not value or not value.strip():
+        raise RuntimeError("SECRET_KEY must be set to a non-empty value.")
+    return value
+
+
 class Config:
     DEBUG = False
     TESTING = False
-    SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-production")
+    SESSION_COOKIE_SAMESITE = "Strict"
 
     # Stockage SQLite & fichiers
     DATABASE_PATH = str(BASE_DIR / "database" / "yellowpages.db")
@@ -42,7 +49,7 @@ class TestingConfig(Config):
 
 
 class ProductionConfig(Config):
-    SECRET_KEY = os.getenv("SECRET_KEY")  # Doit obligatoirement venir de l'environnement
+    pass
 
 
 config_by_name = {

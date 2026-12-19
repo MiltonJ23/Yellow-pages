@@ -3,17 +3,12 @@ from functools import wraps
 import math
 from flask import Blueprint, current_app, jsonify, request, send_file, session
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from app.db import get_db
 from app.models import AdminModel, EmployeeModel, OTPModel
 from io import BytesIO
-from flask import Blueprint, current_app, jsonify, request, send_file
-from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl import load_workbook
 
-from app.utils.excel import (
-    ExcelImportError,
-    generate_employees_template,
-    parse_employees_excel,
-)
+from app.utils.excel import generate_employees_template
 from app.utils.images import (
     InvalidImageError,
     delete_profile_photo,
@@ -25,19 +20,6 @@ api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 EDIT_TOKEN_SALT = "employee-profile-edit"
 EDIT_TOKEN_MAX_AGE = 900  # 15 minutes pour soumettre les modifications après vérification OTP
-
-EXCEL_COLUMNS = [
-    ("email", "email", 32),
-    ("first_name", "first_name", 20),
-    ("last_name", "last_name", 20),
-    ("job_title", "job_title", 28),
-    ("department", "department", 24),
-    ("agency", "agency", 22),
-    ("extension", "extension", 14),
-    ("phone", "phone", 20),
-    ("whatsapp_number", "whatsapp_number", 20),
-    ("personnal_phone", "personnal_phone", 20),
-]
 
 HEADER_ALIASES = {
     "email": "email",
@@ -91,7 +73,7 @@ def _generate_edit_token(employee_id: int) -> str:
 
 
 def _verify_edit_token(token: str | None, expected_employee_id: int) -> tuple[bool, str]:
-    # L'administrateur connecté peut modifier directement n'importe quel profil
+    # La session admin est protégée par le cookie SameSite=Strict.
     if session.get("is_admin") is True:
         return True, "Admin autorisé."
 
@@ -188,6 +170,7 @@ def get_employee(employee_id: int):
 @api_bp.post("/employees")
 def create_employee():
     data = _extract_payload()
+    data.pop("photo_filename", None)
     required = ["first_name", "last_name", "email", "job_title", "department"]
     missing = [f for f in required if not str(data.get(f, "")).strip()]
 
@@ -198,6 +181,7 @@ def create_employee():
 
     photo_file = request.files.get("photo")
     saved_photo: str | None = None
+    data["photo_filename"] = current_app.config["DEFAULT_AVATAR"]
 
     try:
         if photo_file and photo_file.filename:
@@ -284,6 +268,7 @@ def update_employee(employee_id: int):
         return jsonify({"error": "Employé introuvable."}), 404
 
     data = _extract_payload()
+    data.pop("photo_filename", None)
     if not is_admin:
         data.pop("is_active", None)  # Seul l'admin peut modifier le statut actif
 
@@ -307,24 +292,35 @@ def update_employee(employee_id: int):
                 "DEFAULT_AVATAR", "default-avatar.png"
             )
 
-        EmployeeModel.update(employee_id, data)
-
-        # Nettoie l'ancienne image uniquement après succès de la mise à jour SQLite
-        if (new_photo or remove_photo) and old_photo and old_photo != data.get("photo_filename"):
-            delete_profile_photo(old_photo)
-
-        updated = EmployeeModel.get_by_id(employee_id)
-        return jsonify({
-            "message": "Profil mis à jour avec succès.",
-            "employee": _with_photo_url(updated),
-        })
-
+        did_update = EmployeeModel.update(employee_id, data, include_inactive=is_admin)
     except InvalidImageError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
         if new_photo:
             delete_profile_photo(new_photo)
         raise
+
+    if not did_update and new_photo:
+        delete_profile_photo(new_photo)
+
+    updated = EmployeeModel.get_by_id(employee_id, include_inactive=is_admin)
+    if updated is None:
+        return jsonify({"error": "Employé introuvable."}), 404
+    if not did_update and (new_photo or remove_photo):
+        return jsonify({"error": "La photo n’a pas été mise à jour."}), 409
+
+    if did_update and (new_photo or remove_photo) and old_photo and old_photo != updated["photo_filename"]:
+        # Une ancienne photo peut encore être référencée par une autre fiche.
+        referenced = get_db().execute(
+            "SELECT 1 FROM employees WHERE photo_filename = ? LIMIT 1", (old_photo,)
+        ).fetchone()
+        if referenced is None:
+            delete_profile_photo(old_photo)
+
+    return jsonify({
+        "message": "Profil mis à jour avec succès.",
+        "employee": _with_photo_url(updated),
+    })
 
 
 @api_bp.delete("/employees/<int:employee_id>")
@@ -394,27 +390,7 @@ def admin_list_all_employees():
 @api_bp.get("/admin/template")
 @admin_required
 def download_excel_template():
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Collaborateurs"
-    ws.freeze_panes = "A2"
-
-    header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
-    header_font = Font(color="FFFFFF", bold=True, size=11)
-
-    for col_idx, (_, header_label, col_width) in enumerate(EXCEL_COLUMNS, start=1):
-        cell = ws.cell(row=1, column=col_idx, value=header_label)
-        cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = Alignment(horizontal="left", vertical="center")
-        col_letter = cell.column_letter
-        ws.column_dimensions[col_letter].width = col_width
-
-    ws.row_dimensions[1].height = 24
-
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
+    output = generate_employees_template(EmployeeModel.list_all_for_export())
 
     return send_file(
         output,

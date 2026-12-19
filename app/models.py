@@ -262,7 +262,9 @@ class EmployeeModel:
         return cursor.lastrowid
 
     @classmethod
-    def update(cls, employee_id: int, data: dict[str, Any]) -> bool:
+    def update(
+        cls, employee_id: int, data: dict[str, Any], *, include_inactive: bool = False
+    ) -> bool:
         updates: dict[str, Any] = {}
 
         for key, value in data.items():
@@ -288,8 +290,9 @@ class EmployeeModel:
         values = list(updates.values()) + [employee_id]
 
         db = get_db()
+        where = "id = ?" if include_inactive else "id = ? AND is_active = 1"
         cursor = db.execute(
-            f"UPDATE employees SET {set_clause} WHERE id = ? AND is_active = 1",
+            f"UPDATE employees SET {set_clause} WHERE {where}",
             values,
         )
         db.commit()
@@ -388,11 +391,7 @@ class OTPModel:
 class AdminModel:
     @staticmethod
     def verify_password(submitted_password: str) -> bool:
-        """
-        Vérifie le mot de passe admin stocké dans app_settings.
-        Accepte un mot de passe saisi en clair directement en DB
-        ainsi qu'un hash Werkzeug (pbkdf2/scrypt).
-        """
+        """Vérifie uniquement les mots de passe stockés sous forme de hash."""
         if not submitted_password:
             return False
 
@@ -405,15 +404,18 @@ class AdminModel:
             return False
 
         stored = row["value"]
-        if stored.startswith(("pbkdf2:", "scrypt:")):
-            return check_password_hash(stored, submitted_password)
+        if not stored.startswith(("pbkdf2:", "scrypt:")):
+            return False
 
-        return secrets.compare_digest(stored, submitted_password)
+        try:
+            return check_password_hash(stored, submitted_password)
+        except ValueError:
+            return False
 
     @staticmethod
-    def set_password(new_password: str, hashed: bool = True) -> None:
+    def set_password(new_password: str) -> None:
         db = get_db()
-        value = generate_password_hash(new_password) if hashed else new_password
+        value = generate_password_hash(new_password)
         db.execute(
             """
             INSERT INTO app_settings (key, value, updated_at)

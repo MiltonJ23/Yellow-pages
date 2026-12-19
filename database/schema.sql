@@ -34,10 +34,6 @@ CREATE TABLE IF NOT EXISTS app_settings (
      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
--- Mot de passe admin par défaut (à modifier directement dans la base SQLite)
-INSERT OR IGNORE INTO app_settings (key, value)
-VALUES ('admin_password', 'admin1234');
-
 CREATE INDEX IF NOT EXISTS idx_otp_employee ON otp_tokens (employee_id, used);
 
 -- Indexes for fast alphabetical sorting, department filters, and active lookups
