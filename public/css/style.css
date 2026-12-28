@@ -1,0 +1,467 @@
+:root {
+    /* Couleurs MUPECI réservées aux sphères d'arrière-plan */
+    --mupeci-orb-1: #0e7a46;
+    --mupeci-orb-2: #e3a31e;
+    --mupeci-orb-3: #166596;
+
+    --mupeci-accent: #0e6b3f;
+    --mupeci-border: rgba(226, 232, 240, 0.92);
+}
+
+html,
+body {
+    background-color: transparent;
+}
+
+body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+.tracking-tight {
+    letter-spacing: -0.02em;
+}
+
+.app-layer {
+    position: relative;
+    z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Scène arrière-plan : 3 cercles MUPECI en mouvement derrière verre dépoli
+   -------------------------------------------------------------------------- */
+.frosted-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+}
+
+.mupeci-orb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    border-radius: 50%;
+    will-change: transform;
+    opacity: 0.52;
+}
+
+.mupeci-orb--1 {
+    width: 130px;
+    height: 130px;
+    background: radial-gradient(circle at 35% 35%, #24b46e, var(--mupeci-orb-1));
+}
+
+.mupeci-orb--2 {
+    width: 108px;
+    height: 108px;
+    background: radial-gradient(circle at 35% 35%, #f6c453, var(--mupeci-orb-2));
+}
+
+.mupeci-orb--3 {
+    width: 120px;
+    height: 120px;
+    background: radial-gradient(circle at 35% 35%, #3490c9, var(--mupeci-orb-3));
+}
+
+.frosted-glass-pane {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background-color: rgba(255, 255, 255, 0.48);
+    backdrop-filter: blur(20px) saturate(120%);
+    -webkit-backdrop-filter: blur(20px) saturate(120%);
+}
+
+/* --------------------------------------------------------------------------
+   Navbar & Footer sobres
+   -------------------------------------------------------------------------- */
+.mupeci-navbar {
+    z-index: 1020;
+    background-color: rgba(255, 255, 255, 0.82) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-color: var(--mupeci-border) !important;
+}
+
+.mupeci-footer {
+    background-color: rgba(255, 255, 255, 0.76);
+    backdrop-filter: blur(10px);
+    border-color: var(--mupeci-border) !important;
+}
+
+.brand-logo {
+    height: 36px;
+    width: auto;
+    max-width: 120px;
+    object-fit: contain;
+}
+
+.brand-fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background-color: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 16px;
+}
+
+.nav-admin-link:hover {
+    background-color: rgba(15, 23, 42, 0.05);
+    color: #0f172a !important;
+}
+
+/* --------------------------------------------------------------------------
+   Compteur & Barre de recherche neutres
+   -------------------------------------------------------------------------- */
+.counter-pill {
+    background-color: rgba(255, 255, 255, 0.85);
+    color: #475569;
+    border: 1px solid var(--mupeci-border);
+    font-weight: 500;
+    font-size: 12.5px;
+}
+
+.mupeci-input {
+    background-color: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(8px);
+    border-color: var(--mupeci-border);
+    border-radius: 10px;
+    min-height: 46px;
+    box-shadow: none !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.mupeci-input:focus {
+    background-color: #ffffff;
+    border-color: #94a3b8;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06) !important;
+}
+
+.kbd-shortcut {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    color: #64748b;
+    background-color: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 1px 6px;
+    pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   Cartes Collaborateurs : Portrait généreux & Grille d'informations alignée
+   -------------------------------------------------------------------------- */
+.glass-surface {
+    background-color: rgba(255, 255, 255, 0.84) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: var(--mupeci-border) !important;
+}
+
+.emp-card {
+    background-color: rgba(255, 255, 255, 0.86) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: var(--mupeci-border) !important;
+    border-radius: 16px;
+    transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.emp-card:hover {
+    background-color: rgba(255, 255, 255, 0.97) !important;
+    border-color: #cbd5e1 !important;
+    transform: translateY(-2px);
+}
+
+.emp-avatar {
+    width: 84px;
+    height: 84px;
+    object-fit: cover;
+    object-position: center top;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06), 0 0 0 1px var(--mupeci-border);
+    background-color: #f1f5f9;
+}
+
+.emp-name-link {
+    color: #0f172a;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.emp-name-link:hover {
+    color: var(--mupeci-accent);
+}
+
+/* Bloc structuré des informations clés */
+.emp-details {
+    border-top: 1px solid rgba(226, 232, 240, 0.75);
+    padding-top: 16px;
+}
+
+.emp-field-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+    margin-bottom: 2px;
+}
+
+.emp-field-value {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #1e293b;
+}
+
+.emp-field-empty {
+    color: #cbd5e1;
+    font-weight: 400;
+}
+
+.emp-field-link {
+    color: #1e293b;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.emp-field-link:hover {
+    color: var(--mupeci-accent);
+}
+
+.fiche-link {
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: color 0.15s ease;
+}
+
+.emp-card:hover .fiche-link,
+.fiche-link:hover {
+    color: #0f172a;
+}
+
+.fiche-link i {
+    transition: transform 0.15s ease;
+}
+
+.emp-card:hover .fiche-link i {
+    transform: translateX(3px);
+}
+
+/* --------------------------------------------------------------------------
+   Pagination minimaliste
+   -------------------------------------------------------------------------- */
+.btn-page {
+    background-color: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--mupeci-border);
+    color: #334155;
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+.btn-page:hover:not(:disabled) {
+    background-color: #ffffff;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.btn-page:disabled {
+    opacity: 0.45;
+}
+
+.btn-page--active {
+    background-color: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #ffffff !important;
+}
+
+/* Squelette de chargement */
+.skeleton-card {
+    height: 296px;
+    border-radius: 16px;
+    border: 1px solid var(--mupeci-border);
+    background: linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.72) 25%,
+            rgba(241, 245, 249, 0.92) 50%,
+            rgba(255, 255, 255, 0.72) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+
+/* --------------------------------------------------------------------------
+   Espace Administration
+   -------------------------------------------------------------------------- */
+.admin-login-card {
+    max-width: 430px;
+    margin-top: 32px;
+}
+
+.admin-lock-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background-color: #f1f5f9;
+    border: 1px solid var(--mupeci-border);
+    color: #0f172a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+}
+
+@media (min-width: 992px) {
+    .border-start-lg {
+        border-left: 1px solid var(--mupeci-border) !important;
+    }
+    .border-lg-bottom-0 {
+        border-bottom: 0 !important;
+    }
+}
+
+.admin-table thead th {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    background-color: rgba(248, 250, 252, 0.75);
+    border-bottom: 1px solid var(--mupeci-border);
+    padding-top: 14px;
+    padding-bottom: 14px;
+    white-space: nowrap;
+}
+
+.admin-table tbody td {
+    padding-top: 14px;
+    padding-bottom: 14px;
+    border-bottom-color: rgba(226, 232, 240, 0.65);
+    font-size: 13.5px;
+    background-color: transparent;
+}
+
+.admin-table tbody tr:hover td {
+    background-color: rgba(248, 250, 252, 0.65);
+}
+
+.admin-row-avatar {
+    width: 42px;
+    height: 42px;
+    object-fit: cover;
+    object-position: center top;
+    border-radius: 50%;
+    border: 1px solid var(--mupeci-border);
+    background-color: #f1f5f9;
+}
+
+.status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #334155;
+}
+
+.status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: #16a34a;
+}
+
+.status-dot--inactive {
+    background-color: #94a3b8;
+}
+
+
+
+/* --------------------------------------------------------------------------
+   Page Profil Individuelle & Vérification OTP
+   -------------------------------------------------------------------------- */
+.profile-shell {
+    max-width: 820px;
+}
+
+.profile-avatar {
+    width: 112px;
+    height: 112px;
+    object-fit: cover;
+    object-position: center top;
+    border-radius: 50%;
+    border: 3px solid #ffffff;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--mupeci-border);
+    background-color: #f1f5f9;
+}
+
+.profile-field-value {
+    font-size: 15px;
+    font-weight: 500;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.otp-panel {
+    background-color: rgba(248, 250, 252, 0.85);
+    border: 1px solid var(--mupeci-border);
+}
+
+.otp-code-field {
+    font-size: 20px !important;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+}
+
+/* Bouton X de réinitialisation des filtres */
+.mupeci-clear-btn {
+    min-height: 46px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--mupeci-border);
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.mupeci-clear-btn:hover {
+    background-color: #ffffff;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.mupeci-clear-btn--active {
+    background-color: #ffffff;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
